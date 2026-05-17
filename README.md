@@ -1,4 +1,4 @@
-# SOWSURE Wallet - FarmConnect Platform
+# SOWSURE Platform
 
 A decentralized agricultural marketplace platform connecting farmers and buyers with integrated cryptocurrency wallet functionality. Built with React, TypeScript, Supabase, and Ethereum smart contracts.
 
