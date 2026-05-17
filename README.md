@@ -94,7 +94,7 @@ SOWSURE Wallet (FarmConnect) is a comprehensive agricultural marketplace that en
 ## 📁 Project Structure
 
 ```
-SOWSURE-WALLET-main/
+SOWSURE/
 ├── client/                     # Client-side application
 │   ├── admin/                  # Admin panel
 │   │   ├── components/         # Admin UI components
@@ -154,7 +154,7 @@ SOWSURE-WALLET-main/
 1. **Clone the repository**
    ```bash
    git clone https://github.com/yourusername/sowsure-wallet.git
-   cd sowsure-wallet
+   cd sowsure
    ```
 
 2. **Install dependencies**
