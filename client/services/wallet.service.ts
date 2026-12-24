@@ -1,7 +1,6 @@
 import { supabase } from "../lib/supabase";
 import type { WalletTransaction } from "../types/types";
 import { Wallet, ethers, JsonRpcProvider, WebSocketProvider, TransactionResponse, Contract, formatEther, parseEther, formatUnits, parseUnits } from "ethers";
-import * as CryptoJS from "crypto-js";
 import EventEmitter from "eventemitter3";
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../../contract/AgriculturalContract";
 
@@ -50,7 +49,6 @@ type USDTContract = Omit<Contract, "transfer" | "balanceOf" | "decimals"> & {
 export class WalletService {
   private static TESTNET_RPC_URL = import.meta.env.VITE_PUBLIC_ALCHEMY_RPC_URL || "https://rpc.sepolia.org";
   private static TESTNET_WS_URL = import.meta.env.VITE_PUBLIC_ALCHEMY_WS_URL;
-  private static ENCRYPTION_KEY = import.meta.env.VITE_WALLET_ENCRYPTION_KEY;
   public static provider = new JsonRpcProvider(WalletService.TESTNET_RPC_URL);
   private static wsProvider: WebSocketProvider | null = null;
   private static usdtContract: USDTContract = new Contract(
@@ -505,31 +503,15 @@ export class WalletService {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
 
-      const randomWallet = Wallet.createRandom();
-      const wallet = randomWallet.connect(this.provider);
-
-      const { data: newWallet, error } = await supabase
-        .from("wallets")
-        .insert({
-          user_id: user.id,
-          wallet_address: wallet.address,
-          encrypted_private_key: await this.encrypt(wallet.privateKey),
-          encrypted_mnemonic: await this.encrypt(wallet.mnemonic?.phrase || ""),
-          balance: 0,
-          token_balance: 0,
-          network: "sepolia",
-          wallet_type: "ETH",
-          status: "ACTIVE",
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          blockchain_network: "sepolia",
-          token_type: "USDT",
-        })
-        .select()
-        .single();
+      // Keys are generated and encrypted by the wallet Edge Function.
+      const { data: wallet, error } = await supabase.functions.invoke<{
+        address: string;
+        privateKey: string;
+        mnemonic: string;
+      }>("wallet", { body: { action: "create" } });
 
       if (error) throw error;
-      if (!newWallet) throw new Error("Wallet created but no data returned");
+      if (!wallet) throw new Error("Wallet created but no data returned");
 
       const ethBalance = await this.provider.getBalance(wallet.address);
       const usdtBalance = await this.getUsdtBalance(wallet.address);
@@ -541,7 +523,7 @@ export class WalletService {
         })
         .eq("wallet_address", wallet.address);
 
-      return { address: wallet.address, privateKey: wallet.privateKey, mnemonic: wallet.mnemonic?.phrase || "" };
+      return wallet;
     } catch (error) {
       console.error("Wallet creation failed:", error);
       throw error;
@@ -564,71 +546,20 @@ export class WalletService {
     }
   }
 
-  static async getWalletInfo(): Promise<{ address: string; privateKey: string; mnemonic: string } | null> {
+  static async getWalletInfo(): Promise<{ address: string; privateKey: string } | null> {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return null;
 
-      const { data: wallet } = await supabase
-        .from("wallets")
-        .select("wallet_address, encrypted_private_key, encrypted_mnemonic")
-        .eq("user_id", user.id)
-        .single();
-
-      if (!wallet?.wallet_address || !wallet?.encrypted_private_key || !wallet?.encrypted_mnemonic) return null;
-
-      const privateKey = await this.decrypt(wallet.encrypted_private_key);
-      const mnemonic = await this.decrypt(wallet.encrypted_mnemonic);
-
-      return { address: wallet.wallet_address, privateKey, mnemonic };
+      const { data, error } = await supabase.functions.invoke<{
+        address: string;
+        privateKey: string;
+      }>("wallet", { body: { action: "signing-key" } });
+      if (error) throw error;
+      return data;
     } catch (error) {
       console.error("Error getting wallet info:", error);
       return null;
-    }
-  }
-
-  static async getOrCreateWallet(): Promise<{ address: string; privateKey: string; mnemonic: string } | null> {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return null;
-
-      const { data: existingWallet } = await supabase
-        .from("wallets")
-        .select("*")
-        .eq("user_id", user.id)
-        .single();
-
-      if (existingWallet && !existingWallet.wallet_address) {
-        const wallet = Wallet.createRandom().connect(this.provider);
-        const address = wallet.address;
-        const privateKey = wallet.privateKey;
-        const mnemonic = wallet.mnemonic?.phrase || "";
-
-        await supabase
-          .from("wallets")
-          .update({
-            wallet_address: address,
-            encrypted_private_key: await this.encrypt(privateKey),
-            encrypted_mnemonic: await this.encrypt(mnemonic),
-            network: "sepolia",
-          })
-          .eq("id", existingWallet.id);
-
-        return { address, privateKey, mnemonic };
-      }
-
-      if (existingWallet?.wallet_address) {
-        return {
-          address: existingWallet.wallet_address,
-          privateKey: await this.decrypt(existingWallet.encrypted_private_key),
-          mnemonic: await this.decrypt(existingWallet.encrypted_mnemonic),
-        };
-      }
-
-      return await this.createWallet();
-    } catch (error) {
-      console.error("Error in getOrCreateWallet:", error);
-      throw error;
     }
   }
 
@@ -954,17 +885,16 @@ export class WalletService {
 
     const { data: wallet } = await supabase
       .from("wallets")
-      .select("wallet_address, encrypted_private_key")
+      .select("id")
       .eq("user_id", user.id)
       .eq("id", walletId)
       .single();
-
-    if (!wallet?.wallet_address || !wallet?.encrypted_private_key) {
+    const walletInfo = wallet && (await this.getWalletInfo());
+    if (!walletInfo) {
       throw new Error("No wallet found for this user in wallets table");
     }
 
-    const privateKey = await this.decrypt(wallet.encrypted_private_key);
-    const walletInstance = new Wallet(privateKey, this.provider);
+    const walletInstance = new Wallet(walletInfo.privateKey, this.provider);
     const contractWithSigner = this.sellContract.connect(walletInstance) as Contract & {
       acceptBuyContract(contractId: number, overrides?: { gasLimit?: number }): Promise<TransactionResponse>;
     };
@@ -1252,18 +1182,6 @@ export class WalletService {
       }>;
     };
     return await contract.getContractDetails(contractId);
-  }
-
-  private static async encrypt(text: string): Promise<string> {
-    if (!this.ENCRYPTION_KEY) throw new Error("Encryption key not set");
-    return CryptoJS.AES.encrypt(text, this.ENCRYPTION_KEY).toString();
-  }
-
-  private static async decrypt(text: string | null): Promise<string> {
-    if (!text) throw new Error("Cannot decrypt null value");
-    if (!this.ENCRYPTION_KEY) throw new Error("Encryption key not set");
-    const bytes = CryptoJS.AES.decrypt(text, this.ENCRYPTION_KEY);
-    return bytes.toString(CryptoJS.enc.Utf8);
   }
 }
 

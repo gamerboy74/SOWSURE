@@ -9,7 +9,8 @@ import {
   X,
   User,
 } from "lucide-react";
-import { supabase, supabaseAdmin } from "../../lib/supabase";
+import { supabase } from "../../lib/supabase";
+import { deleteAuthUser } from "../../lib/adminApi";
 import { toast, Toaster } from "react-hot-toast";
 
 interface Buyer {
@@ -506,10 +507,7 @@ const BuyersManagement: React.FC = () => {
       if (dbError) throw dbError;
 
       if (buyerData?.user_id) {
-        const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(
-          buyerData.user_id
-        );
-        if (authError) throw authError;
+        await deleteAuthUser(buyerData.user_id);
       }
 
       toast.success(

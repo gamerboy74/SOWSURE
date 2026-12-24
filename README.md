@@ -181,18 +181,21 @@ SOWSURE/
 
 ## 🔐 Environment Variables
 
-Create a `.env` file in the root directory with the following variables:
+Copy `.env.example` to `.env` (git-ignored) and fill in the values. Everything prefixed `VITE_` is
+visible in the browser, so never put the Supabase service role key here. It is used only by the
+`admin-delete-user` Edge Function, where Supabase provides it automatically.
+
+Wallet keys are encrypted by the `wallet` Edge Function, which needs the `WALLET_ENCRYPTION_KEY_V1`
+secret. See [docs/wallet-reencryption.md](docs/wallet-reencryption.md).
 
 ```env
 # Supabase Configuration
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-VITE_SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 
 # Ethereum/Blockchain Configuration
 VITE_PUBLIC_ALCHEMY_RPC_URL=your_alchemy_rpc_url
 VITE_PUBLIC_ALCHEMY_WS_URL=your_alchemy_websocket_url
-VITE_WALLET_ENCRYPTION_KEY=your_encryption_key
 
 # Smart Contract Addresses (Sepolia)
 VITE_CONTRACT_ADDRESS=your_deployed_contract_address

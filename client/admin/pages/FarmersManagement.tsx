@@ -9,7 +9,8 @@ import {
   X,
   User,
 } from "lucide-react";
-import { supabase, supabaseAdmin } from "../../lib/supabase";
+import { supabase } from "../../lib/supabase";
+import { deleteAuthUser } from "../../lib/adminApi";
 import { toast, Toaster } from "react-hot-toast";
 import { useNotification } from "../../../src/context/NotificationContext";
 
@@ -417,10 +418,7 @@ const FarmersManagement: React.FC = () => {
 
       // Delete the associated auth user if exists
       if (farmerData?.user_id) {
-        const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(
-          farmerData.user_id
-        );
-        if (authError) throw authError;
+        await deleteAuthUser(farmerData.user_id);
       }
 
       toast.success(`Deleted ${showDeleteDialog.name} and all associated data`);

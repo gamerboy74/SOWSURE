@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { supabaseAdmin } from "../../lib/supabase";
+import { supabase } from "../../lib/supabase";
 import { Upload, Trash2, Edit, Save, Plus, X } from "lucide-react";
 
 interface SlideData {
@@ -69,7 +69,7 @@ const ImageSlidersManagement: React.FC = React.memo(() => {
         return;
       }
 
-      const { data, error } = await supabaseAdmin
+      const { data, error } = await supabase
         .from("slides")
         .select("*")
         .order("created_at", { ascending: true });
@@ -90,7 +90,7 @@ const ImageSlidersManagement: React.FC = React.memo(() => {
 
   const handleImageUpload = useCallback(async (file: File) => {
     const fileName = `${Date.now()}-${file.name}`;
-    const { error } = await supabaseAdmin.storage
+    const { error } = await supabase.storage
       .from("slider-images")
       .upload(fileName, file, { upsert: true, cacheControl: "3600" });
 
@@ -99,7 +99,7 @@ const ImageSlidersManagement: React.FC = React.memo(() => {
       setError("Failed to upload image. Please try again.");
       return null;
     }
-    return supabaseAdmin.storage.from("slider-images").getPublicUrl(fileName).data.publicUrl;
+    return supabase.storage.from("slider-images").getPublicUrl(fileName).data.publicUrl;
   }, []);
 
   const validateForm = useCallback((slide: Partial<SlideData>, isEdit: boolean) => {
@@ -129,7 +129,7 @@ const ImageSlidersManagement: React.FC = React.memo(() => {
     }
 
     try {
-      const { data, error } = await supabaseAdmin
+      const { data, error } = await supabase
         .from("slides")
         .insert({ ...newSlide, image_url: imageUrl })
         .select()
@@ -178,7 +178,7 @@ const ImageSlidersManagement: React.FC = React.memo(() => {
     }
 
     try {
-      const { data, error } = await supabaseAdmin
+      const { data, error } = await supabase
         .from("slides")
         .update({ ...newSlide, image_url: imageUrl })
         .eq("id", editingSlide.id)
@@ -206,7 +206,7 @@ const ImageSlidersManagement: React.FC = React.memo(() => {
     setLoading(true);
     setError(null);
     try {
-      const { error } = await supabaseAdmin.from("slides").delete().eq("id", id);
+      const { error } = await supabase.from("slides").delete().eq("id", id);
       if (error) throw error;
       setSlides((prev) => prev.filter((slide) => slide.id !== id));
       setCachedData(slides.filter((slide) => slide.id !== id)); // Update cache

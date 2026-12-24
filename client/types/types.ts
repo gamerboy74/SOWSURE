@@ -59,8 +59,6 @@ export interface Wallet {
   id: string;
   user_id: string;
   wallet_address: string | null;
-  encrypted_private_key: string | null;
-  encrypted_mnemonic: string | null;
   balance: number;
   token_balance: number;
   network: string;
